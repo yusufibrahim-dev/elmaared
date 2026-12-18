@@ -164,6 +164,7 @@
     $('fPpb').value = t ? (t.ppb || '') : '';
     $('fMpb').value = t ? (t.mpb || '') : '';
     $('btnDeleteTile').hidden = !t;
+    $('btnUseTile').hidden = !t;
     $('btnRecrop').hidden = !t || !t.img;
 
     var prev = $('tilePhotoPreview');
@@ -221,6 +222,15 @@
     closeSheet('tileSheet');
     renderLibrary();
     toast(t ? 'تم تعديل البلاطة' : 'تم حفظ البلاطة');
+  });
+
+  $('btnUseTile').addEventListener('click', function () {
+    if (!editing || !editing.id) return;
+    var t = state.tiles.filter(function (x) { return x.id === editing.id; })[0];
+    if (!t) return;
+    closeSheet('tileSheet');
+    applyTileToCalc(t);
+    showView('calc');
   });
 
   $('btnDeleteTile').addEventListener('click', function () {
@@ -575,6 +585,14 @@
   });
 
   /* ================= المعاينة ================= */
+  function effectiveLayout(layout, tw, th) {
+    if (layout === 'herringbone') {
+      var ratio = tw / th;
+      if (!(th > 0) || Math.abs(ratio - 2) > 0.25) return 'running';
+    }
+    return layout;
+  }
+
   function layoutRects(layout, roomW, roomH, tw, th, g) {
     var out = [], i, j;
     if (layout === 'herringbone') {
@@ -649,7 +667,7 @@
     g.fillRect(ox, oy, roomW * s, roomH * s);
 
     var gcm = num(c.grout) / 10; // مم -> سم
-    var layout = c.layout;
+    var layout = effectiveLayout(c.layout, num(c.tileW), num(c.tileH));
     var rects = layoutRects(layout, roomW, roomH, num(c.tileW), num(c.tileH), gcm);
 
     var draw = function (img) {
@@ -727,7 +745,8 @@
     var r = computeFor(c);
     $('pvTitle').textContent = t ? tileLabel(t) : 'بدون بلاطة مختارة';
     $('pvSub').textContent = (c.surface === 'wall' ? 'حيطة ' : 'أرضية ') + fmt(roomW) + '×' + fmt(roomH) + ' سم · ' +
-      fmt(num(c.tileW)) + '×' + fmt(num(c.tileH)) + ' سم · ' + layoutName(layout);
+      fmt(num(c.tileW)) + '×' + fmt(num(c.tileH)) + ' سم · ' + layoutName(layout) +
+      (layout !== c.layout ? ' (البلاطة دي مش 2:1)' : '');
     $('pvArea').textContent = fmt(r.area) + ' م²';
     $('pvPieces').textContent = r.pieces ? nf0.format(r.pieces) : '—';
     $('pvSize').textContent = fmt(num(c.tileW)) + '×' + fmt(num(c.tileH));
@@ -936,7 +955,7 @@
 
   // للاختبار الآلي
   window.__elmaared = {
-    state: state, computeFor: computeFor, layoutRects: layoutRects,
+    state: state, computeFor: computeFor, layoutRects: layoutRects, effectiveLayout: effectiveLayout,
     drawPreview: drawPreview, save: function () { save(true); }, renderLibrary: renderLibrary
   };
 })();
