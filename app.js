@@ -599,12 +599,13 @@
       var ratio = tw / th;
       if (Math.abs(ratio - 2) > 0.25) layout = 'running';
       else {
-        var a = tw, b = th, bp = b + g;
-        var periodX = 3 * bp, periodY = 2 * bp;
-        var cols = Math.ceil(roomW / periodX) + 1, rows = Math.ceil(roomH / periodY) + 1;
-        for (j = -1; j <= rows; j++) {
-          for (i = -1; i <= cols; i++) {
-            var x0 = i * periodX, y0 = j * periodY;
+        var a = tw, b = th, ap = a + g, bp = b + g;
+        var rows = Math.ceil(roomH / (2 * bp)) + 2;
+        var cols = Math.ceil(roomW / (3 * bp)) + 2;
+        for (j = -2; j <= rows; j++) {
+          for (i = -2; i <= cols; i++) {
+            // كل صف بينزل نص بلاطة لليمين = السلّم المميز للهيرنجبون
+            var x0 = i * 3 * bp + j * bp, y0 = j * 2 * bp;
             out.push({ x: x0, y: y0, w: a, h: b });
             out.push({ x: x0, y: y0 + bp, w: a, h: b });
             out.push({ x: x0 + 2 * bp, y: y0, w: b, h: a });
@@ -614,7 +615,7 @@
       }
     }
     if (layout === 'diagonal') {
-      var D = Math.sqrt(roomW * roomW + roomH * roomH);
+      var D = Math.sqrt(roomW * roomW + roomH * roomH) / 2;
       var px = tw + g, py = th + g;
       var n = Math.ceil(D / px) + 2, m = Math.ceil(D / py) + 2;
       for (j = -m; j <= m; j++) for (i = -n; i <= n; i++) out.push({ x: i * px, y: j * py, w: tw, h: th });
@@ -680,14 +681,14 @@
       if (rotated) {
         g.translate(ox + roomW * s / 2, oy + roomH * s / 2);
         g.rotate(Math.PI / 4);
-        g.translate(-roomW * s / 2, -roomH * s / 2);
       }
+      var baseX = rotated ? 0 : ox, baseY = rotated ? 0 : oy;
 
       var tw = num(c.tileW), th = num(c.tileH);
       var gapPx = Math.max(1, gcm * s); // الفاصل يبان دايمًا على الشاشة
       for (var i = 0; i < rects.length; i++) {
         var r = rects[i];
-        var x = ox + r.x * s + gapPx / 2, y = oy + r.y * s + gapPx / 2;
+        var x = baseX + r.x * s + gapPx / 2, y = baseY + r.y * s + gapPx / 2;
         var w = r.w * s - gapPx, h = r.h * s - gapPx;
         if (w <= 0 || h <= 0) continue;
         if (x > cssW + 20 || y > cssH + 20 || x + w < -20 || y + h < -20) continue;
