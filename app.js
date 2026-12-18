@@ -444,6 +444,7 @@
   }
 
   function applyTileToCalc(t) {
+    getTileImage(t);
     state.calc.tileId = t.id;
     state.calc.tileW = t.w; state.calc.tileH = t.h;
     state.calc.priceM2 = t.price || 0;
@@ -710,10 +711,9 @@
       empty.hidden = true;
     };
 
+    draw(null);
     if (t) {
-      getTileImage(t).then(function (img) { draw(img); });
-    } else {
-      draw(null);
+      getTileImage(t).then(function (img) { if (img) draw(img); }).catch(function () {});
     }
 
     // الأرقام تحت
