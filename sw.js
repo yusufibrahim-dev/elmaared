@@ -1,5 +1,5 @@
 /* المعرض — service worker */
-var CACHE = 'elmaared-v2';
+var CACHE = 'elmaared-v3';
 var ASSETS = [
   './',
   './index.html',
