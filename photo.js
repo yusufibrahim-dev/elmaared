@@ -136,33 +136,28 @@
     for (var q = 0; q < comp.pts.length; q++) { cx += comp.pts[q] % w; cy += (comp.pts[q] - comp.pts[q] % w) / w; }
     cx /= comp.pts.length; cy /= comp.pts.length;
 
-    // أبعد نقطة في كل ربع اتجاه
-    var sectors = [[-Math.PI * 0.75, -Math.PI * 0.25], [-Math.PI * 0.25, Math.PI * 0.25],
-                   [Math.PI * 0.25, Math.PI * 0.75], [Math.PI * 0.75, Math.PI * 1.25]];
-    var corners = sectors.map(function (s) {
-      var bestP = null, bestD = -1;
-      for (var k = 0; k < comp.pts.length; k++) {
-        var pp = comp.pts[k], px = pp % w, py = (pp - px) / w;
-        var ang = Math.atan2(py - cy, px - cx);
-        if (ang < s[0] || ang >= s[1]) continue;
-        var dd = (px - cx) * (px - cx) + (py - cy) * (py - cy);
-        if (dd > bestD) { bestD = dd; bestP = { x: px, y: py }; }
-      }
-      return bestP;
-    });
+    // الزوايا = أبعد نقطة في كل اتجاه قطري (بتشتغل مع المستطيل المائل)
+    var tl = null, tr = null, br = null, bl = null;
+    var vTL = Infinity, vTR = -Infinity, vBR = -Infinity, vBL = Infinity;
+    for (var k = 0; k < comp.pts.length; k++) {
+      var pp = comp.pts[k], px = pp % w, py = (pp - px) / w;
+      var s1 = px + py, s2 = px - py;
+      if (s1 < vTL) { vTL = s1; tl = { x: px, y: py }; }
+      if (s1 > vBR) { vBR = s1; br = { x: px, y: py }; }
+      if (s2 > vTR) { vTR = s2; tr = { x: px, y: py }; }
+      if (s2 < vBL) { vBL = s2; bl = { x: px, y: py }; }
+    }
+    var corners = [tl, tr, br, bl];
     if (corners.some(function (c) { return !c; })) return scalePts(inset(), w, h, img);
-
-    // ترتيب: نبدأ من أقرب نقطة لأعلى-يمين (RTL: أعلى يمين = الزاوية الأولى)
-    var arr = corners.slice().sort(function (a, b) {
-      return Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx);
-    });
-    // النقطة الأقرب لأعلى اليمين
-    var startIdx = 0, bestScore = 1e9;
-    arr.forEach(function (pt, idx) {
-      var sc = (w - pt.x) + pt.y;
-      if (sc < bestScore) { bestScore = sc; startIdx = idx; }
-    });
-    var ordered = arr.slice(startIdx).concat(arr.slice(0, startIdx));
+    // لو فيه زاويتين متطابقتين أو قريبتين جداً، الماسك مش مستطيل
+    for (var m1 = 0; m1 < 4; m1++) {
+      for (var m2 = m1 + 1; m2 < 4; m2++) {
+        if (Math.hypot(corners[m1].x - corners[m2].x, corners[m1].y - corners[m2].y) < Math.min(w, h) * 0.15) {
+          return scalePts(inset(), w, h, img);
+        }
+      }
+    }
+    var ordered = corners;
 
     // تحقق: مساحة معقولة وكل ضلع طويل بما يكفي
     var area = Math.abs(polyArea(ordered));
