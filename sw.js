@@ -1,11 +1,11 @@
 /* المعرض — service worker */
-var CACHE = 'elmaared-v6';
+var CACHE = 'elmaared-v7';
 var ASSETS = [
   './',
   './index.html',
-  './app.css?v=6',
-  './app.js?v=6',
-  './photo.js?v=6',
+  './app.css?v=7',
+  './app.js?v=7',
+  './photo.js?v=7',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'
