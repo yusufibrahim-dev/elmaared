@@ -691,7 +691,7 @@
         var x = baseX + r.x * s + gapPx / 2, y = baseY + r.y * s + gapPx / 2;
         var w = r.w * s - gapPx, h = r.h * s - gapPx;
         if (w <= 0 || h <= 0) continue;
-        if (x > cssW + 20 || y > cssH + 20 || x + w < -20 || y + h < -20) continue;
+        if (!rotated && (x > cssW + 20 || y > cssH + 20 || x + w < -20 || y + h < -20)) continue;
         if (img) {
           // cover crop من صورة البلاطة على مستطيل البلاطة
           var ia = img.naturalWidth / img.naturalHeight;
