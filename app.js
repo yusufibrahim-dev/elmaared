@@ -666,9 +666,12 @@
       }
 
       var tw = num(c.tileW), th = num(c.tileH);
+      var gapPx = Math.max(1, gcm * s); // الفاصل يبان دايمًا على الشاشة
       for (var i = 0; i < rects.length; i++) {
         var r = rects[i];
-        var x = ox + r.x * s, y = oy + r.y * s, w = r.w * s, h = r.h * s;
+        var x = ox + r.x * s + gapPx / 2, y = oy + r.y * s + gapPx / 2;
+        var w = r.w * s - gapPx, h = r.h * s - gapPx;
+        if (w <= 0 || h <= 0) continue;
         if (x > cssW + 20 || y > cssH + 20 || x + w < -20 || y + h < -20) continue;
         if (img) {
           // cover crop من صورة البلاطة على مستطيل البلاطة
@@ -677,19 +680,23 @@
           var sx, sy, sw2, sh2;
           if (ia > ra) { sh2 = img.naturalHeight; sw2 = sh2 * ra; sx = (img.naturalWidth - sw2) / 2; sy = 0; }
           else { sw2 = img.naturalWidth; sh2 = sw2 / ra; sx = 0; sy = (img.naturalHeight - sh2) / 2; }
-          g.drawImage(img, sx, sy, sw2, sh2, x, y, w + 0.6, h + 0.6);
+          g.drawImage(img, sx, sy, sw2, sh2, x, y, w, h);
         } else {
           g.fillStyle = '#cfc4b2';
           g.fillRect(x, y, w, h);
-          g.strokeStyle = 'rgba(255,255,255,.25)';
-          g.lineWidth = 1;
-          g.strokeRect(x + .5, y + .5, w - 1, h - 1);
         }
         // اختلاف خفيف بين البلاطات (واقعية)
         var seed = (Math.abs((r.x * 13.37 + r.y * 7.91)) % 1);
         var shade = (seed - 0.5) * 0.09;
         if (shade > 0) { g.fillStyle = 'rgba(255,255,255,' + shade.toFixed(3) + ')'; g.fillRect(x, y, w, h); }
         else { g.fillStyle = 'rgba(60,48,30,' + Math.abs(shade).toFixed(3) + ')'; g.fillRect(x, y, w, h); }
+        // حواف مشطوفة: لمعة من فوق وظل من تحت
+        if (w > 3 && h > 3) {
+          g.fillStyle = 'rgba(255,255,255,.17)';
+          g.fillRect(x, y, w, 1); g.fillRect(x, y, 1, h);
+          g.fillStyle = 'rgba(0,0,0,.13)';
+          g.fillRect(x, y + h - 1, w, 1); g.fillRect(x + w - 1, y, 1, h);
+        }
       }
       g.restore();
 
@@ -697,9 +704,9 @@
       g.save();
       g.beginPath(); g.rect(ox, oy, roomW * s, roomH * s); g.clip();
       var lg = g.createLinearGradient(ox, oy, ox + roomW * s * 0.6, oy + roomH * s);
-      lg.addColorStop(0, 'rgba(255,250,235,.16)');
+      lg.addColorStop(0, 'rgba(255,250,235,.12)');
       lg.addColorStop(0.45, 'rgba(255,255,255,0)');
-      lg.addColorStop(1, 'rgba(30,24,14,.16)');
+      lg.addColorStop(1, 'rgba(30,24,14,.13)');
       g.fillStyle = lg;
       g.fillRect(ox, oy, roomW * s, roomH * s);
       g.restore();
