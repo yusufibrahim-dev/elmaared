@@ -1,11 +1,11 @@
 /* المعرض — service worker */
-var CACHE = 'elmaared-v3';
+var CACHE = 'elmaared-v4';
 var ASSETS = [
   './',
   './index.html',
-  './app.css',
-  './app.js',
-  './photo.js',
+  './app.css?v=4',
+  './app.js?v=4',
+  './photo.js?v=4',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'
@@ -14,7 +14,9 @@ var ASSETS = [
 self.addEventListener('install', function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (c) {
-      return c.addAll(ASSETS).catch(function () {});
+      return Promise.all(ASSETS.map(function (u) {
+        return c.add(u).catch(function () {});
+      }));
     }).then(function () { return self.skipWaiting(); })
   );
 });
@@ -33,19 +35,29 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  if (req.mode === 'navigate') {
+    e.respondWith(
+      fetch(req).then(function (res) {
+        var copy = res.clone();
+        caches.open(CACHE).then(function (c) { c.put('./index.html', copy); });
+        return res;
+      }).catch(function () {
+        return caches.match('./index.html').then(function (hit) { return hit || caches.match('./'); });
+      })
+    );
+    return;
+  }
+
   e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(function (hit) {
-      var net = fetch(req).then(function (res) {
+    caches.match(req).then(function (hit) {
+      if (hit) return hit;
+      return fetch(req).then(function (res) {
         if (res && res.status === 200) {
           var copy = res.clone();
           caches.open(CACHE).then(function (c) { c.put(req, copy); });
         }
         return res;
-      }).catch(function () {
-        if (req.mode === 'navigate') return caches.match('./index.html');
-        return hit;
       });
-      return hit || net;
     })
   );
 });
