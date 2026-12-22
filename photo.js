@@ -311,6 +311,55 @@
     return best;
   }
 
+  // دعم ضلع واحد (0..1) — بنستخدمه في تظبيط كل ضلع لوحده
+  function sideSupport(q, s, g, w, h, ref) {
+    var a = q[s], b = q[(s + 1) % 4];
+    var len = Math.hypot(b.x - a.x, b.y - a.y);
+    var steps = Math.max(10, Math.round(len / 2));
+    var sum = 0, cnt = 0;
+    for (var k = 3; k <= steps - 3; k++) {
+      var t = k / steps;
+      var x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+      sum += clamp01(sampleMag(g.mag, w, h, x, y, 1) / ref / 0.5);
+      cnt++;
+    }
+    return cnt ? sum / cnt : 0;
+  }
+
+  // كل ضلع بيتحرك بحد أقصى ~7% من طوله لحد ما يقع على أقوى حدّ
+  function refineQuad(q0, g, w, h) {
+    var ref = percentile(g.mag, 0.96) || 1;
+    var q = q0.map(function (p) { return { x: p.x, y: p.y }; });
+    for (var iter = 0; iter < 3; iter++) {
+      var moved = false;
+      for (var s = 0; s < 4; s++) {
+        var a = q[s], b = q[(s + 1) % 4];
+        var dx = b.x - a.x, dy = b.y - a.y;
+        var len = Math.hypot(dx, dy);
+        if (len < 1) continue;
+        var nx = -dy / len, ny = dx / len;
+        var bestOff = 0, bestVal = sideSupport(q, s, g, w, h, ref);
+        var span = Math.max(1.5, len * 0.07);
+        for (var step = -5; step <= 5; step++) {
+          if (!step) continue;
+          var off = step * span / 5;
+          var cand = q.slice();
+          cand[s] = { x: a.x + nx * off, y: a.y + ny * off };
+          cand[(s + 1) % 4] = { x: b.x + nx * off, y: b.y + ny * off };
+          var v = sideSupport(cand, s, g, w, h, ref) - Math.abs(step) * 0.012;
+          if (v > bestVal + 0.05) { bestVal = v; bestOff = off; }
+        }
+        if (bestOff) {
+          q[s] = { x: a.x + nx * bestOff, y: a.y + ny * bestOff };
+          q[(s + 1) % 4] = { x: b.x + nx * bestOff, y: b.y + ny * bestOff };
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    return q;
+  }
+
   // قد إيه حدود المستطيل واقعة فعلاً على حواف في الصورة
   function edgeSupport(q, g, w, h, ref) {
     ref = ref || percentile(g.mag, 0.96) || 1;
@@ -713,6 +762,10 @@
     }
 
     var result;
+    if (best) {
+      var refined = scoreQuad(refineQuad(best.corners, g, sw, sh), g, sw, sh, null, feat);
+      if (refined && refined.score >= best.score) best = refined;
+    }
     if (best && best.score >= (opts.minScore || 0.52) &&
         best.support.cover >= 0.62 && best.support.strength >= 0.34 &&
         best.support.minSide >= 0.40 && best.homo >= 0.55) {
@@ -734,7 +787,7 @@
 
   // يلقط أربع زوايا البلاطة — بيرجّع {corners, confident, method, score}
   function detectQuad(img, opts) {
-    var c = fitCanvas(img, 420);
+    var c = fitCanvas(img, 1600);
     var data = ctx2d(c).getImageData(0, 0, c.width, c.height).data;
     var res = detectQuadPixels(data, c.width, c.height, opts);
     var sx = (img.naturalWidth || img.width) / c.width;
