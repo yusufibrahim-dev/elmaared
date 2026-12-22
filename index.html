@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=8">
+<link rel="stylesheet" href="app.css?v=9">
 </head>
 <body>
 
@@ -244,10 +244,11 @@
       <button class="iconbtn close" data-close="cropSheet" aria-label="إغلاق">✕</button>
     </div>
     <div class="sheetbody cropbody">
-      <p class="note">اسحب الدواير على أربع زوايا البلاطة. كل اللي برّا هيختفي.</p>
+      <p class="note" id="cropHint">حرّك الزوايا الأربعة على حدود البلاطة</p>
       <div class="cropwrap"><canvas id="cropCanvas"></canvas></div>
       <div class="photobtns">
         <button class="btn sm ghost" id="btnAutoDetect">لقط الزوايا تاني</button>
+        <button class="btn sm ghost" id="btnPlaceCorners">حدد الزوايا بإيدك</button>
       </div>
     </div>
     <div class="sheetfoot">
@@ -307,7 +308,7 @@
 
 <div id="toast" class="toast" hidden></div>
 
-<script src="photo.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="photo.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

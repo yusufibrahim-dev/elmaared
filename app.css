@@ -327,3 +327,7 @@ select{
   .card,.qitem{box-shadow:none;border-color:#ddd}
   .sheet{display:none!important}
 }
+
+/* ---------- شاشة القص ---------- */
+#cropHint{min-height:18px;margin:0 0 8px}
+.btn.on{background:#f2c979;border-color:#d9a94e;color:#3b2f18}

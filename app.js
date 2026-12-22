@@ -257,23 +257,64 @@
       var f = e.target.files && e.target.files[0];
       e.target.value = '';
       if (!f) return;
-      Photo.loadImage(f).then(function (img) {
-        cropState = { img: img, corners: Photo.detectCorners(img) };
-        openCrop();
-      }).catch(function () { toast('مش قادر أقرا الصورة'); });
+      Photo.loadImage(f).then(beginCrop).catch(function () { toast('مش قادر أقرا الصورة'); });
     });
   });
 
   function startCrop(src) {
-    Photo.loadImage(src).then(function (img) {
-      cropState = { img: img, corners: Photo.detectCorners(img) };
-      openCrop();
-    });
+    Photo.loadImage(src).then(beginCrop).catch(function () { toast('مش قادر أقرا الصورة'); });
+  }
+
+  // بيفتح شاشة القص فوراً بمستطيل مبدئي، وبعدين يحاول يلقط الزوايا
+  function beginCrop(img) {
+    cropState = {
+      img: img,
+      corners: Photo.insetCorners(img),
+      confident: false,
+      detecting: true,
+      placing: null,
+      loupe: null,
+      drag: -1
+    };
+    openCrop();
+    setTimeout(function () {
+      if (!cropState || cropState.img !== img) return;
+      var det = null;
+      try { det = Photo.detectQuad(img); } catch (err) { det = null; }
+      cropState.detecting = false;
+      if (det && det.confident && det.corners && det.corners.length === 4) {
+        cropState.corners = det.corners;
+        cropState.confident = true;
+      }
+      updateCropHint();
+      drawCrop();
+    }, 40);
   }
 
   function openCrop() {
     openSheet('cropSheet');
+    updateCropHint();
     requestAnimationFrame(layoutCrop);
+  }
+
+  var CROP_HINT = {
+    detecting: 'بيدوّر على البلاطة…',
+    found: 'لقيتها — حرّك الزوايا لو محتاج',
+    manual: 'حرّك الزوايا الأربعة على حدود البلاطة',
+    place: ['دوس على الزاوية الأولى', 'دوس على الزاوية التانية', 'دوس على الزاوية التالتة', 'دوس على الزاوية الرابعة']
+  };
+
+  function updateCropHint() {
+    var el = $('cropHint');
+    if (!el || !cropState) return;
+    var txt;
+    if (cropState.placing) txt = CROP_HINT.place[cropState.placing.length] || CROP_HINT.place[3];
+    else if (cropState.detecting) txt = CROP_HINT.detecting;
+    else if (cropState.confident) txt = CROP_HINT.found;
+    else txt = CROP_HINT.manual;
+    el.textContent = txt;
+    $('btnPlaceCorners').textContent = cropState.placing ? 'إلغاء' : 'حدد الزوايا بإيدك';
+    $('btnPlaceCorners').classList.toggle('on', !!cropState.placing);
   }
 
   var cropView = { scale: 1, ox: 0, oy: 0, w: 0, h: 0 };
@@ -284,7 +325,7 @@
     var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
     var wrap = document.querySelector('.cropwrap');
     var maxW = wrap.clientWidth - 4;
-    var maxH = Math.min(window.innerHeight * 0.56, 520);
+    var maxH = Math.min(window.innerHeight * 0.52, 500);
     var scale = Math.min(maxW / iw, maxH / ih);
     var cw = Math.round(iw * scale), ch = Math.round(ih * scale);
     var canvas = $('cropCanvas');
@@ -297,6 +338,12 @@
     drawCrop();
   }
 
+  function viewPts() {
+    return cropState.corners.map(function (p) {
+      return { x: p.x * cropView.scale, y: p.y * cropView.scale };
+    });
+  }
+
   function drawCrop() {
     if (!cropState) return;
     var canvas = $('cropCanvas');
@@ -306,82 +353,170 @@
     g.clearRect(0, 0, cropView.w, cropView.h);
     g.drawImage(cropState.img, 0, 0, cropView.w, cropView.h);
 
-    // تعتيم برّا المضلع
-    var pts = cropState.corners.map(function (p) { return { x: p.x * cropView.scale, y: p.y * cropView.scale }; });
-    g.save();
-    g.beginPath();
-    g.rect(0, 0, cropView.w, cropView.h);
-    g.moveTo(pts[0].x, pts[0].y);
-    for (var i = 1; i < 4; i++) g.lineTo(pts[i].x, pts[i].y);
-    g.closePath();
-    g.fillStyle = 'rgba(12,10,8,.55)';
-    g.fill('evenodd');
-    g.restore();
+    var pts = viewPts();
+    var placing = cropState.placing;
 
-    // الخط
-    g.beginPath();
-    g.moveTo(pts[0].x, pts[0].y);
-    for (var j = 1; j < 4; j++) g.lineTo(pts[j].x, pts[j].y);
-    g.closePath();
-    g.strokeStyle = '#f2c979';
-    g.lineWidth = 2;
-    g.stroke();
+    if (placing) {
+      // خطوط الزوايا اللي اتحددت لحد دلوقتي
+      if (placing.length) {
+        g.beginPath();
+        g.moveTo(pts[0].x, pts[0].y);
+        for (var a = 1; a < placing.length; a++) g.lineTo(pts[a].x, pts[a].y);
+        g.strokeStyle = '#f2c979';
+        g.lineWidth = 2;
+        g.setLineDash([6, 5]);
+        g.stroke();
+        g.setLineDash([]);
+      }
+    } else {
+      // تعتيم برّا المضلع
+      g.save();
+      g.beginPath();
+      g.rect(0, 0, cropView.w, cropView.h);
+      g.moveTo(pts[0].x, pts[0].y);
+      for (var i = 1; i < 4; i++) g.lineTo(pts[i].x, pts[i].y);
+      g.closePath();
+      g.fillStyle = 'rgba(12,10,8,.55)';
+      g.fill('evenodd');
+      g.restore();
+
+      // الخط
+      g.beginPath();
+      g.moveTo(pts[0].x, pts[0].y);
+      for (var j = 1; j < 4; j++) g.lineTo(pts[j].x, pts[j].y);
+      g.closePath();
+      g.strokeStyle = '#f2c979';
+      g.lineWidth = 2;
+      g.stroke();
+    }
 
     // المقابض
     pts.forEach(function (p, k) {
+      var done = placing ? k < placing.length : true;
       g.beginPath();
-      g.arc(p.x, p.y, 13, 0, Math.PI * 2);
-      g.fillStyle = 'rgba(242,201,121,.22)';
+      g.arc(p.x, p.y, done ? 14 : 11, 0, Math.PI * 2);
+      g.fillStyle = done ? 'rgba(242,201,121,.22)' : 'rgba(255,255,255,.10)';
       g.fill();
       g.beginPath();
-      g.arc(p.x, p.y, 8, 0, Math.PI * 2);
-      g.fillStyle = '#f7e6c0';
+      g.arc(p.x, p.y, done ? 9 : 7, 0, Math.PI * 2);
+      g.fillStyle = done ? '#f7e6c0' : 'rgba(247,230,192,.45)';
       g.fill();
       g.strokeStyle = '#8f6420';
       g.lineWidth = 2;
       g.stroke();
-      g.fillStyle = '#3b2f18';
-      g.font = 'bold 10px system-ui';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(String(k + 1), p.x, p.y);
+      if (done) {
+        g.fillStyle = '#3b2f18';
+        g.font = 'bold 11px system-ui';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(String(k + 1), p.x, p.y);
+      }
     });
+
+    if (cropState.loupe) drawLoupe(g, cropState.loupe);
+  }
+
+  // عدسة مكبّرة تحت الصباع عشان يظبط الزاوية على حدّ باهت
+  function drawLoupe(g, at) {
+    var R = 44, zoom = 3.2;
+    var cx = Math.max(R + 6, Math.min(cropView.w - R - 6, at.x));
+    var cy = at.y > cropView.h * 0.45 ? R + 10 : cropView.h - R - 10;
+    var ix = at.x / cropView.scale, iy = at.y / cropView.scale;
+    var half = R / cropView.scale / zoom;
+    g.save();
+    g.beginPath();
+    g.arc(cx, cy, R, 0, Math.PI * 2);
+    g.closePath();
+    g.clip();
+    g.fillStyle = '#241f19';
+    g.fillRect(cx - R, cy - R, R * 2, R * 2);
+    g.drawImage(cropState.img, ix - half, iy - half, half * 2, half * 2, cx - R, cy - R, R * 2, R * 2);
+    g.restore();
+    g.beginPath();
+    g.arc(cx, cy, R, 0, Math.PI * 2);
+    g.strokeStyle = '#f7e6c0';
+    g.lineWidth = 2;
+    g.stroke();
+    g.beginPath();
+    g.moveTo(cx - 9, cy); g.lineTo(cx + 9, cy);
+    g.moveTo(cx, cy - 9); g.lineTo(cx, cy + 9);
+    g.strokeStyle = 'rgba(247,230,192,.9)';
+    g.lineWidth = 1.5;
+    g.stroke();
   }
 
   function nearestHandle(x, y) {
-    var pts = cropState.corners.map(function (p) { return { x: p.x * cropView.scale, y: p.y * cropView.scale }; });
+    var pts = viewPts();
     var best = -1, bd = 1e9;
     pts.forEach(function (p, i) {
       var d = Math.hypot(p.x - x, p.y - y);
       if (d < bd) { bd = d; best = i; }
     });
-    return bd < 44 ? best : -1;
+    return bd < 52 ? best : -1;
   }
 
   function canvasPoint(e) {
     var r = $('cropCanvas').getBoundingClientRect();
-    var t = e.touches ? e.touches[0] : e;
+    var t = e.touches ? e.touches[0] : (e.changedTouches ? e.changedTouches[0] : e);
     return { x: t.clientX - r.left, y: t.clientY - r.top };
   }
 
-  var dragIdx = -1;
+  function clampToImage(p) {
+    var iw = cropState.img.naturalWidth || cropState.img.width;
+    var ih = cropState.img.naturalHeight || cropState.img.height;
+    return {
+      x: Math.max(0, Math.min(iw, p.x / cropView.scale)),
+      y: Math.max(0, Math.min(ih, p.y / cropView.scale))
+    };
+  }
+
   function onDown(e) {
     if (!cropState) return;
     var p = canvasPoint(e);
-    dragIdx = nearestHandle(p.x, p.y);
-    if (dragIdx >= 0) { e.preventDefault(); drawCrop(); }
+
+    if (cropState.placing) {
+      e.preventDefault();
+      cropState.corners[cropState.placing.length] = clampToImage(p);
+      cropState.placing.push({ x: p.x, y: p.y });
+      cropState.loupe = p;
+      if (cropState.placing.length === 4) {
+        cropState.placing = null;
+        cropState.confident = false;
+        cropState.loupe = null;
+        toast('ظبطت الزوايا — دوس قصّ وظبّط');
+      }
+      updateCropHint();
+      drawCrop();
+      return;
+    }
+
+    cropState.drag = nearestHandle(p.x, p.y);
+    if (cropState.drag >= 0) {
+      e.preventDefault();
+      cropState.loupe = p;
+      drawCrop();
+    }
   }
+
   function onMove(e) {
-    if (dragIdx < 0 || !cropState) return;
+    if (!cropState || cropState.placing || cropState.drag < 0) return;
     e.preventDefault();
     var p = canvasPoint(e);
-    var iw = cropState.img.naturalWidth, ih = cropState.img.naturalHeight;
-    var x = Math.max(0, Math.min(cropView.w, p.x)) / cropView.scale;
-    var y = Math.max(0, Math.min(cropView.h, p.y)) / cropView.scale;
-    cropState.corners[dragIdx] = { x: Math.min(iw, x), y: Math.min(ih, y) };
+    cropState.corners[cropState.drag] = clampToImage(p);
+    cropState.loupe = p;
     drawCrop();
   }
-  function onUp() { dragIdx = -1; }
+
+  function onUp() {
+    if (!cropState) return;
+    if (cropState.drag >= 0) {
+      cropState.drag = -1;
+      cropState.loupe = null;
+      cropState.confident = false;
+      updateCropHint();
+      drawCrop();
+    }
+  }
 
   var cc = $('cropCanvas');
   cc.addEventListener('mousedown', onDown);
@@ -393,13 +528,50 @@
 
   $('btnAutoDetect').addEventListener('click', function () {
     if (!cropState) return;
-    cropState.corners = Photo.detectCorners(cropState.img);
+    cropState.placing = null;
+    cropState.detecting = true;
+    updateCropHint();
+    var img = cropState.img;
+    setTimeout(function () {
+      if (!cropState || cropState.img !== img) return;
+      var det = null;
+      try { det = Photo.detectQuad(img); } catch (err) { det = null; }
+      cropState.detecting = false;
+      if (det && det.confident) {
+        cropState.corners = det.corners;
+        cropState.confident = true;
+        toast('لقيت الزوايا');
+      } else {
+        toast('مش لاقيها — حرّك الزوايا بإيدك');
+      }
+      updateCropHint();
+      drawCrop();
+    }, 30);
+  });
+
+  // تحديد الزوايا بإيده بالترتيب
+  $('btnPlaceCorners').addEventListener('click', function () {
+    if (!cropState) return;
+    if (cropState.placing) {
+      cropState.placing = null;
+      cropState.loupe = null;
+      updateCropHint();
+      drawCrop();
+      return;
+    }
+    cropState.placing = [];
+    cropState.confident = false;
+    cropState.detecting = false;
+    updateCropHint();
     drawCrop();
-    toast('لقطت الزوايا تاني');
   });
 
   $('btnApplyCrop').addEventListener('click', function () {
     if (!cropState) return;
+    if (cropState.placing && cropState.placing.length) {
+      toast('كمّل الأربع زوايا الأول');
+      return;
+    }
     var btn = this;
     btn.disabled = true;
     btn.textContent = 'بيظبّط…';
